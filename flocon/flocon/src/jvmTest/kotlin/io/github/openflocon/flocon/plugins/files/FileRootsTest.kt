@@ -82,6 +82,24 @@ class FileRootsTest {
     }
 
     @Test
+    fun aContainerRootGivesAccessToTheWholeAppFolderAndKeepsTheRootsInsideIt() {
+        val container = FileRootDataModel(id = "container", name = "App container", path = "/data/app")
+        val roots = FileRoots.build(
+            defaultRoots = listOf(files, caches, container),
+            registeredRoots = emptyList(),
+            canonicalPath = canonicalPath,
+        )
+        assertEquals("/data/app", roots.resolve("container", isConstantPath = true))
+        assertEquals("/data/app/no_backup/a.txt", roots.resolve("/data/app/no_backup/a.txt", isConstantPath = false))
+        assertTrue(roots.canDelete("/data/app/no_backup/a.txt"))
+        assertFalse(roots.canDelete("/data/app"))
+        assertFalse(roots.canDelete("/data/app/files"))
+        assertFalse(roots.canDelete("/data/app/cache"))
+        assertNull(roots.resolve("/data/app/files/link/passwd", isConstantPath = false))
+        assertNull(roots.resolve("/data/other", isConstantPath = false))
+    }
+
+    @Test
     fun normalizesPaths() {
         assertEquals("/a/c", normalizePath("/a/./b/../c/"))
         assertEquals("/", normalizePath("/"))
