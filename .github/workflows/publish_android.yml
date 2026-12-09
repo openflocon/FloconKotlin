@@ -42,6 +42,10 @@ on:
         description: 'flocon-grpc-interceptor-base + flocon-grpc-interceptor + flocon-grpc-interceptor-lite'
         type: boolean
         default: false
+      wire_grpc:
+        description: 'flocon-wire-grpc'
+        type: boolean
+        default: false
       bom:
         description: 'flocon-bom (untick to release several modules in a row, then release the BOM alone at the end)'
         type: boolean
@@ -74,6 +78,7 @@ jobs:
           ROOM3: ${{ inputs.room3 }}
           SQLDELIGHT: ${{ inputs.sqldelight }}
           GRPC: ${{ inputs.grpc }}
+          WIRE_GRPC: ${{ inputs.wire_grpc }}
           BOM: ${{ inputs.bom }}
         run: |
           modules=()
@@ -86,6 +91,7 @@ jobs:
           [[ "$ROOM3" == true ]] && modules+=(flocon-database-room3)
           [[ "$SQLDELIGHT" == true ]] && modules+=(flocon-database-sqldelight)
           [[ "$GRPC" == true ]] && modules+=(flocon-grpc-interceptor-base flocon-grpc-interceptor flocon-grpc-interceptor-lite)
+          [[ "$WIRE_GRPC" == true ]] && modules+=(flocon-wire-grpc)
           # the BOM lists the versions of every module: release it with them, or alone after a series of releases
           [[ "$BOM" == true ]] && modules+=(flocon-bom)
           if [[ ${#modules[@]} -eq 0 ]]; then
