@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
             }
             install(FloconPreferences)
             install(FloconFiles) {
-                // shown in the Files section of the desktop app, next to Files, Caches and Databases
+                // shown in the Files section of the desktop app, next to Files, Caches, Databases and App container
                 folder(
                     displayName = "Shared preferences",
                     absolutePath = "${filesDir.parentFile!!.absolutePath}/shared_prefs",

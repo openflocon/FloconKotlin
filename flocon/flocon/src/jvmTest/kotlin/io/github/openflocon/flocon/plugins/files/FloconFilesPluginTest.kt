@@ -172,6 +172,37 @@ class FloconFilesPluginTest {
     }
 
     @Test
+    fun `deleteFolderContent of a container keeps the roots inside it`() = runTest {
+        val files = File(outside, "files").apply { mkdir() }
+        File(files, "kept.txt").writeText("kept")
+        val noBackup = File(outside, "no_backup").apply { mkdir() }
+        File(noBackup, "a.txt").writeText("a")
+        val plugin = FloconFilesPluginImpl(
+            context = FloconContext(appName = "app", packageName = "app.package"),
+            floconFileSender = fileSender,
+            sender = sender,
+            encoder = FloconEncoder(),
+            fileDataSource = JavaIoFileDataSource(
+                defaultRoots = {
+                    listOf(
+                        FileRootDataModel(id = "files", name = "Files", path = files.absolutePath),
+                        FileRootDataModel(id = "container", name = "App container", path = outside.absolutePath),
+                    )
+                }
+            ),
+        )
+
+        plugin.onMessageReceived(
+            method = Protocol.ToDevice.Files.Method.DeleteFolderContent,
+            body = "{\"requestId\":\"1\",\"path\":\"container\",\"isConstantPath\":true}",
+        )
+
+        assertFalse(noBackup.exists())
+        assertTrue(File(files, "kept.txt").exists())
+        assertTrue(outside.exists())
+    }
+
+    @Test
     fun `key is the plugin name sent by the desktop`() {
         assertEquals(Protocol.ToDevice.Files.Plugin, plugin.key)
     }
