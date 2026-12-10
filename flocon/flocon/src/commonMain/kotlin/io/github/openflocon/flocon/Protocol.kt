@@ -198,6 +198,14 @@ object Protocol {
             }
         }
 
+        object FeatureFlags {
+            const val Plugin = "feature_flags"
+
+            object Method {
+                const val SetupOverrides = "setup_overrides"
+            }
+        }
+
         object Network {
             const val Plugin = "network"
 

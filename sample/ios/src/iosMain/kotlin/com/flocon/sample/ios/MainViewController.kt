@@ -40,7 +40,9 @@ fun MainViewController() = ComposeUIViewController(
             install(FloconTable)
             install(FloconAnalytics)
             install(FloconAccessibility)
-            install(FloconFeatureFlags)
+            install(FloconFeatureFlags) {
+                enableOverrides("firebase")
+            }
             install(FloconTimeline)
             install(FloconPreferences)
             install(FloconFiles)

@@ -89,7 +89,9 @@ class MainActivity : ComponentActivity() {
             install(FloconTable)
             install(FloconAnalytics)
             install(FloconAccessibility)
-            install(FloconFeatureFlags)
+            install(FloconFeatureFlags) {
+                enableOverrides("firebase")
+            }
             install(FloconTimeline)
             install(FloconWebView)
             install(FloconDatabase) {
