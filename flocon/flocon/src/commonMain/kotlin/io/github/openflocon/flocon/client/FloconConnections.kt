@@ -107,7 +107,7 @@ internal class FloconConnections(
                 throw cancellation
             } catch (t: Throwable) {
                 FloconConnectionStates.set(link, FloconConnectionState.Failed(t.message ?: t.toString()))
-                t.printStackTrace()
+                FloconLogger.logError("Connection to ${link.server} failed: ${t.message}", t)
                 delay(3_000)
             }
         }
