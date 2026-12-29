@@ -7,7 +7,10 @@ import io.github.openflocon.flocon.plugins.dashboard.dsl.text
 import io.github.openflocon.flocon.plugins.dashboard.model.DashboardConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
@@ -26,6 +29,12 @@ class FloconDashboardPluginTest {
 
     private val sender = FakeFloconMessageSender()
     private val plugin = FloconDashboardPluginImpl(sender, FloconEncoder())
+    private val updates = mutableListOf<DashboardConfig>()
+    private val recordingPlugin = object : FloconDashboardPlugin by plugin {
+        override fun registerDashboard(dashboardConfig: DashboardConfig) {
+            updates += dashboardConfig
+        }
+    }
 
     @Test
     fun `dashboard registers the dashboard`() = runBlocking {
@@ -44,6 +53,41 @@ class FloconDashboardPluginTest {
         assertEquals(Protocol.FromDevice.Dashboard.Plugin, pluginName)
         assertEquals(Protocol.FromDevice.Dashboard.Method.Update, method)
         assertContains(body, "Florent")
+    }
+
+    @Test
+    fun `dashboard registers before the first emission and shows containers in declaration order`() = runTest {
+        val users = MutableSharedFlow<String>()
+        val settings = MutableSharedFlow<String>()
+
+        recordingPlugin.dashboard(id = "main", scope = backgroundScope) {
+            section(name = "user", flow = users) { text(label = "name", value = it) }
+            form(name = "settings", onSubmitted = {}, flow = settings) { text(label = "theme", value = it) }
+        }
+        testScheduler.runCurrent()
+        assertEquals(DashboardConfig("main", emptyList()), updates.lastOrNull())
+
+        settings.emit("dark")
+        testScheduler.runCurrent()
+        assertEquals(listOf("settings"), updates.last().containers.map { it.name })
+
+        users.emit("Florent")
+        testScheduler.runCurrent()
+        assertEquals(listOf("user", "settings"), updates.last().containers.map { it.name })
+    }
+
+    @Test
+    fun `the first update includes static and state flow sections while a form is pending`() = runTest {
+        recordingPlugin.dashboard(id = "main", scope = backgroundScope) {
+            section(name = "app") { text(label = "version", value = "1.0") }
+            form(name = "settings", onSubmitted = {}, flow = MutableSharedFlow<String>()) {
+                text(label = "theme", value = it)
+            }
+            section(name = "user", flow = MutableStateFlow("Florent")) { text(label = "name", value = it) }
+        }
+        testScheduler.runCurrent()
+
+        assertEquals(listOf("app", "user"), updates.first().containers.map { it.name })
     }
 
     @Test

@@ -9,13 +9,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
 /**
  * Creates a reactive dashboard, updated while [scope] is active.
+ * Static containers and [StateFlow] values are included in the first update.
+ * Other sections and forms appear in declaration order as their flows emit.
  *
  * @param id The unique identifier for the dashboard.
  * @param scope The scope collecting the sections flows.
@@ -40,7 +44,7 @@ fun FloconDashboardPlugin.dashboard(
         val sectionsFlow = if (flows.isEmpty()) {
             flowOf(emptyList())
         } else {
-            combine(flows) { it.toList() }
+            combine(flows) { it.filterNotNull() }
         }
 
         sectionsFlow.collect { containers ->
@@ -53,7 +57,13 @@ fun FloconDashboardPlugin.dashboard(
 }
 
 internal class DashboardScopeImpl : DashboardScope {
-    internal val flows = mutableListOf<Flow<ContainerConfig>>()
+    internal val flows = mutableListOf<Flow<ContainerConfig?>>()
+
+    private fun <T> addReactiveContainer(flow: Flow<T>, build: (T) -> ContainerConfig) {
+        val containers: Flow<ContainerConfig?> = flow.map { build(it) }
+        // combine waits for every flow. StateFlow already provides an initial value.
+        flows.add(if (flow is StateFlow<*>) containers else containers.onStart { emit(null) })
+    }
 
     /**
      * Adds a reactive section to the dashboard.
@@ -64,12 +74,11 @@ internal class DashboardScopeImpl : DashboardScope {
      * @param content The builder to construct the section content based on the data.
      */
     override fun <T> section(name: String, flow: Flow<T>, content: SectionBuilder.(T) -> Unit) {
-        val sectionFlow = flow.map { item ->
+        addReactiveContainer(flow) { item ->
             SectionBuilder(name)
                 .apply { content(item) }
                 .build()
         }
-        flows.add(sectionFlow)
     }
 
     /**
@@ -103,7 +112,7 @@ internal class DashboardScopeImpl : DashboardScope {
         flow: Flow<T>,
         content: FormBuilder.(T) -> Unit
     ) {
-        val formFlow = flow.map { item ->
+        addReactiveContainer(flow) { item ->
             FormBuilder(
                 name = name,
                 submitText = submitText,
@@ -112,7 +121,6 @@ internal class DashboardScopeImpl : DashboardScope {
                 content(item)
             }.build()
         }
-        flows.add(formFlow)
     }
 
     /**
